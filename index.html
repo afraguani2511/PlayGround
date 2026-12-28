@@ -47,6 +47,10 @@
     #wheelie label { color:#fff; font-size:10px; font-weight:900; letter-spacing:2px; text-shadow:0 2px 8px #0009; }
     #wheelieMeter { margin-top:7px; height:7px; background:#fff5; border-radius:5px; overflow:hidden; }
     #wheelieFill { height:100%; width:0; background:var(--lime); }
+    #crashPanel { display:none; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); pointer-events:auto; text-align:center; color:#fff; text-shadow:0 3px 12px #000b; }
+    #crashPanel h2 { margin:0 0 16px; font-size:54px; letter-spacing:-4px; }
+    #crashPanel button { height:48px; padding:0 20px; border-radius:4px; background:var(--lime); color:var(--ink); }
+    #records { position:absolute; right:28px; top:70px; color:white; text-align:right; font-size:10px; line-height:1.8; font-weight:800; text-shadow:0 2px 8px #0009; }
     #mute { pointer-events:auto; }
   </style>
 </head>
@@ -72,9 +76,11 @@
   </div>
   <div id="hud">
     <div id="wheelie"><label>WHEELIE</label><div id="wheelieMeter"><div id="wheelieFill"></div></div></div>
-    <div id="hint">W / ↑ ACELERAR &nbsp; S / ↓ FRENAR<br>A / D EQUILIBRIO &nbsp; MOUSE GIRAR CÁMARA</div>
+    <div id="hint">W / ↑ ACELERAR &nbsp; S / ↓ FRENAR<br>A / D INCLINAR &nbsp; MOUSE GIRAR CÁMARA</div>
     <div id="cameraModes"><button class="active" data-mode="follow">TRASERA</button><button data-mode="side">LATERAL</button><button data-mode="first">1ª PERSONA</button></div>
     <div id="speed"><b id="speedNum">0</b><span>KM/H</span></div>
+    <div id="records"></div>
+    <div id="crashPanel"><h2>¡CAÍDA!</h2><button id="resetBtn">VOLVER A LA RECTA</button></div>
   </div>
 </div>
 <script type="module">
@@ -105,6 +111,10 @@ for(let i=-4;i<5;i++){ cylinder(14,19,20,5, new THREE.MeshStandardMaterial({colo
 const sunMesh=cylinder(5,5,0.8,8,new THREE.MeshStandardMaterial({color:0xffd26b,emissive:0xaa7520}),-70,55,-240);sunMesh.rotation.x=Math.PI/2;
 
 const bike={group:new THREE.Group(),speed:0,wheelie:0,mode:'follow'}; scene.add(bike.group);
+const rider={group:new THREE.Group(),active:false,vy:0,vr:0}; scene.add(rider.group);
+let crashed=false, crashTime=0, bestWheelie=0, runDistance=0, peakSpeed=0;
+rider.group.visible=false;
+
 function makeBike(type=0){bike.group.clear(); const colors=[0xff7043,0x61a5a8,0xe5c45b,0x8996a4]; const c=new THREE.MeshStandardMaterial({color:colors[type],roughness:.55,metalness:.15,flatShading:true});
   const body=cylinder(0,0,0,c,0,0,0); // placeholder hidden
   bike.group.remove(body);
@@ -137,10 +147,20 @@ updateStats();
 
 const keys={};addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 let dragging=false,lastX=0,camYaw=0,camPitch=.18,mode='menu';
+function recordKey(){ return 'wheelieLine.records.'+vehicles[selected].name; }
+function getRecords(){ try{return JSON.parse(localStorage.getItem(recordKey()))||{distance:0,speed:0,wheelie:0}}catch(e){return{distance:0,speed:0,wheelie:0}} }
+function saveRecords(){
+  const r=getRecords(); r.distance=Math.max(r.distance,runDistance); r.speed=Math.max(r.speed,bike.speed*3.6); r.wheelie=Math.max(r.wheelie,bestWheelie);
+  localStorage.setItem(recordKey(),JSON.stringify(r)); renderRecords();
+}
+function renderRecords(){ const r=getRecords(); document.getElementById('records').innerHTML='MEJOR PERSONAL<br>DISTANCIA '+Math.round(r.distance)+' m<br>VEL. '+Math.round(r.speed)+' km/h<br>WHEELIE '+r.wheelie.toFixed(1)+' s'; }
+
 renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX});addEventListener('pointerup',()=>dragging=false);addEventListener('pointermove',e=>{if(dragging&&mode==='play'){camYaw+=(e.clientX-lastX)*.006;lastX=e.clientX}});
 
 function setMode(m){mode=m;document.querySelectorAll('#menu,.menu').for?null:null;document.getElementById('menu').style.display=m==='menu'?'block':'none';document.getElementById('garage').style.display=m==='garage'?'block':'none';document.getElementById('hud').style.display=(m==='play'||m==='tutorial')?'block':'none';document.getElementById('wheelie').style.display=(m==='play'||m==='tutorial')?'block':'none'; if(m==='garage')makeBike(selected);}
-document.getElementById('garageBtn').onclick=()=>setMode('garage');document.getElementById('backBtn').onclick=()=>setMode('menu');document.getElementById('selectBtn').onclick=()=>setMode('menu');document.getElementById('playBtn').onclick=()=>{setMode('play')};document.getElementById('tutorialBtn').onclick=()=>{setMode('tutorial')};
+document.getElementById('resetBtn').onclick=()=>{ resetCrash(); };
+function resetCrash(){ crashed=false;rider.active=false;rider.group.visible=false;bike.speed=0;bike.wheelie=0;bike.group.position.set(0,0,4);bike.group.rotation.set(0,0,0);runDistance=0;peakSpeed=0;bestWheelie=0;document.getElementById('crashPanel').style.display='none'; }
+document.getElementById('garageBtn').onclick=()=>setMode('garage');document.getElementById('backBtn').onclick=()=>setMode('menu');document.getElementById('selectBtn').onclick=()=>setMode('menu');document.getElementById('playBtn').onclick=()=>{resetCrash();renderRecords();setMode('play')};document.getElementById('tutorialBtn').onclick=()=>{resetCrash();renderRecords();setMode('tutorial')};
 document.querySelectorAll('#cameraModes button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#cameraModes button').forEach(x=>x.classList.remove('active'));b.classList.add('active');bike.mode=b.dataset.mode});
 
 // synthetic engine + music with Web Audio
@@ -152,11 +172,37 @@ addEventListener('pointerdown',initAudio,{once:true});
 let clock=new THREE.Clock(),menuAngle=0;
 function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);const t=clock.elapsedTime;
  if(mode==='menu'||mode==='garage'){menuAngle+=dt*.12;if(mode==='menu')camera.position.set(Math.sin(menuAngle)*8,4.2,Math.cos(menuAngle)*8+4);else camera.position.set(7,3.8,9);camera.lookAt(0,1,0)}
- else{ const max=vehicles[selected].top/3.6; const acc=.12*(vehicles[selected].acc/70); if(keys.w||keys.arrowup)bike.speed+=acc*dt*10; else bike.speed*=Math.pow(.985,dt*60); if(keys.s||keys.arrowdown)bike.speed-=acc*1.5*dt*10; bike.speed=THREE.MathUtils.clamp(bike.speed,0,max);
-   let targetWheel=0;if(keys.a||keys.arrowleft)targetWheel=-.28;if(keys.d||keys.arrowright)targetWheel=.28;bike.wheelie+=(targetWheel-bike.wheelie)*dt*3; if(bike.speed>2&&Math.abs(bike.wheelie)>.12){} bike.group.rotation.z=-bike.wheelie*.3;
-   bike.group.position.z-=bike.speed*dt; if(bike.group.position.z<-140)bike.group.position.z=4;
-   roadParts.forEach(o=>{o.position.z+=bike.speed*dt;if(o.position.z>60)o.position.z-=420});
-   document.getElementById('speedNum').textContent=Math.round(bike.speed*3.6);document.getElementById('wheelieFill').style.width=Math.round(Math.abs(bike.wheelie)*100)+'%';
+ else{
+   const max=vehicles[selected].top/3.6; const acc=.12*(vehicles[selected].acc/70);
+   if(!crashed){
+     if(keys.w||keys.arrowup)bike.speed+=acc*dt*10; else bike.speed*=Math.pow(.985,dt*60);
+     if(keys.s||keys.arrowdown)bike.speed-=acc*1.5*dt*10;
+     bike.speed=THREE.MathUtils.clamp(bike.speed,0,max);
+     let targetWheel=0;if(keys.a||keys.arrowleft)targetWheel=-.28;if(keys.d||keys.arrowright)targetWheel=.28;
+     bike.wheelie+=(targetWheel-bike.wheelie)*dt*3;
+     // Physics: rear brake / throttle balances the front-wheel lift angle
+     if(keys.s||keys.arrowdown) bike.wheelie*=1-.09*dt;
+     bike.wheelie=THREE.MathUtils.clamp(bike.wheelie,-.48,.48);
+     bike.group.rotation.z=-bike.wheelie*.32;
+     bike.group.position.z-=bike.speed*dt;
+     if(bike.group.position.z<-140)bike.group.position.z=4;
+     roadParts.forEach(o=>{o.position.z+=bike.speed*dt;if(o.position.z>60)o.position.z-=420});
+     runDistance+=bike.speed*dt; peakSpeed=Math.max(peakSpeed,bike.speed*3.6);
+     if(Math.abs(bike.wheelie)>.12 && bike.speed>2){ bestWheelie+=dt; }
+     if(Math.abs(bike.wheelie)>.46 && bike.speed>3){
+       crashed=true;crashTime=0;document.getElementById('crashPanel').style.display='block';saveRecords();
+       rider.active=true;rider.group.visible=true;rider.group.clear();
+       const torso=cylinder(.28,.32,1.05,8,MATS.orange,0,1.7,bike.group.position.z+.2);rider.group.add(torso);
+       const head=cylinder(.28,.28,.5,8,MATS.cream,0,2.45,bike.group.position.z+.2);rider.group.add(head);
+       rider.group.position.copy(bike.group.position);rider.vy=3.8;rider.vr=(bike.wheelie>0?1:-1)*4;
+       bike.speed*=.55;
+     }
+   } else {
+     crashTime+=dt; bike.speed*=Math.pow(.94,dt*60);bike.group.position.z-=bike.speed*dt;
+     rider.vy-=9*dt;rider.group.position.y+=rider.vy*dt;rider.group.rotation.z+=rider.vr*dt;
+     if(rider.group.position.y<.35){rider.group.position.y=.35;rider.vy=-rider.vy*.28;rider.vr*=.82}
+   }
+   document.getElementById('speedNum').textContent=Math.round(bike.speed*3.6);document.getElementById('wheelieFill').style.width=Math.round(Math.min(1,Math.abs(bike.wheelie)/.46)*100)+'%';
    if(engineOsc)engineOsc.frequency.setTargetAtTime(55+bike.speed*22,audioCtx.currentTime,.05);
    if(bike.mode==='side'){camera.position.lerp(new THREE.Vector3(7,3.2,bike.group.position.z+1),.08);camera.lookAt(bike.group.position.x,bike.group.position.y+1,bike.group.position.z)}
    else if(bike.mode==='first'){camera.position.lerp(new THREE.Vector3(bike.group.position.x,bike.group.position.y+2.2,bike.group.position.z+.25),.12);camera.lookAt(bike.group.position.x,bike.group.position.y+1.5,bike.group.position.z-12)}
