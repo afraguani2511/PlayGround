@@ -234,8 +234,8 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
  else{
    const max=vehicles[selected].top/3.6; const acc=.12*(vehicles[selected].acc/70);
    if(!crashed){
-     if(keys.w||keys.arrowup||touchKeys.gas)bike.speed+=acc*dt*10; else bike.speed*=Math.pow(.985,dt*60);
-     if(keys.s||keys.arrowdown||touchKeys.brake)bike.speed-=acc*1.5*dt*10;
+     if(keys.w||keys.arrowup||touchKeys.gas) bike.speed+=acc*dt*10; else bike.speed=Math.max(0,bike.speed-vehicles[selected].acc*.018*dt);
+     if(keys.s||keys.arrowdown||touchKeys.brake)bike.speed-=((8+vehicles[selected].weight*.018))*dt;
      bike.speed=THREE.MathUtils.clamp(bike.speed,0,max);
      let targetWheel=0;if(keys.a||keys.arrowleft||touchKeys.leanForward)targetWheel=-.28;if(keys.d||keys.arrowright||touchKeys.leanBack)targetWheel=.28;
      bike.wheelie+=(targetWheel-bike.wheelie)*dt*3;
@@ -244,8 +244,8 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
      bike.wheelie=THREE.MathUtils.clamp(bike.wheelie,-.48,.48);
      bike.group.rotation.z=-bike.wheelie*.32;
      bike.group.position.z-=bike.speed*dt;
-     if(bike.group.position.z<-140)bike.group.position.z=4;
-     roadParts.forEach(o=>{o.position.z+=bike.speed*dt;if(o.position.z>60)o.position.z-=420}); if(TEX.asphalt){TEX.asphalt.offset.y-=bike.speed*dt*.018;TEX.dirt.offset.y-=bike.speed*dt*.012}
+     
+     roadParts.forEach(o=>{o.position.z+=bike.speed*dt;if(o.position.z>bike.group.position.z+90)o.position.z-=420}); if(TEX.asphalt){TEX.asphalt.offset.y-=bike.speed*dt*.018;TEX.dirt.offset.y-=bike.speed*dt*.012}
      runDistance+=bike.speed*dt; peakSpeed=Math.max(peakSpeed,bike.speed*3.6);
      if(Math.abs(bike.wheelie)>.12 && bike.speed>2){ bestWheelie+=dt; }
      if(Math.abs(bike.wheelie)>.46 && bike.speed>3){
@@ -263,9 +263,9 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
    }
    document.getElementById('speedNum').textContent=Math.round(bike.speed*3.6);document.getElementById('wheelieFill').style.width=Math.round(Math.min(1,Math.abs(bike.wheelie)/.46)*100)+'%';
    if(engineOsc)engineOsc.frequency.setTargetAtTime(55+bike.speed*22,audioCtx.currentTime,.05);
-   if(bike.mode==='side'){camera.position.lerp(new THREE.Vector3(7,3.2,bike.group.position.z+1),.08);camera.lookAt(bike.group.position.x,bike.group.position.y+1,bike.group.position.z)}
+   if(bike.mode==='side'){camera.position.lerp(new THREE.Vector3(bike.group.position.x+7,3.2,bike.group.position.z+1),.10);camera.lookAt(bike.group.position.x,bike.group.position.y+1,bike.group.position.z)}
    else if(bike.mode==='first'){camera.position.lerp(new THREE.Vector3(bike.group.position.x,bike.group.position.y+2.2,bike.group.position.z+.25),.12);camera.lookAt(bike.group.position.x,bike.group.position.y+1.5,bike.group.position.z-12)}
-   else{const dist=7;const target=new THREE.Vector3(Math.sin(camYaw)*dist,bike.group.position.y+3.8,bike.group.position.z+Math.cos(camYaw)*dist);camera.position.lerp(target,.12);camera.lookAt(bike.group.position.x,bike.group.position.y+.8,bike.group.position.z-.4)}
+   else{const dist=7;const target=new THREE.Vector3(bike.group.position.x+Math.sin(camYaw)*dist,bike.group.position.y+3.8,bike.group.position.z+Math.cos(camYaw)*dist);camera.position.lerp(target,.12);camera.lookAt(bike.group.position.x,bike.group.position.y+.8,bike.group.position.z-.4)}
  }
  renderer.render(scene,camera);
 }
