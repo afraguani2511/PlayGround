@@ -52,6 +52,19 @@
     #crashPanel button { height:48px; padding:0 20px; border-radius:4px; background:var(--lime); color:var(--ink); }
     #records { position:absolute; right:28px; top:70px; color:white; text-align:right; font-size:10px; line-height:1.8; font-weight:800; text-shadow:0 2px 8px #0009; }
     #mute { pointer-events:auto; }
+    #touchControls { display:none; position:absolute; inset:0; pointer-events:none; touch-action:none; }
+    .touch-group { position:absolute; bottom:22px; display:flex; gap:10px; pointer-events:auto; }
+    #leanControls { left:22px; }
+    #driveControls { right:22px; }
+    .touch-btn { width:82px; height:82px; border-radius:50%; background:rgba(18,28,32,.78); color:#fff; border:2px solid rgba(255,255,255,.78); font-size:10px; box-shadow:0 5px 18px #0005; touch-action:none; user-select:none; -webkit-user-select:none; }
+    .touch-btn.drive { width:92px; height:92px; }
+    .touch-btn.gas { background:rgba(217,255,114,.86); color:#17212a; }
+    .touch-btn.brake { background:rgba(242,112,67,.82); }
+    .touch-btn.pressed { transform:scale(.92); filter:brightness(.82); }
+    #quickTop { display:none; position:absolute; left:22px; right:22px; top:66px; justify-content:space-between; pointer-events:none; }
+    #quickTop button { pointer-events:auto; height:38px; border-radius:19px; background:rgba(18,28,32,.82); color:#fff; padding:0 13px; font-size:9px; }
+    #quickTop .right { display:flex; gap:6px; }
+    @media (pointer:coarse), (max-width:900px) { #touchControls,#quickTop { display:block; } #quickTop { display:flex; } #hint,#cameraModes { opacity:.55; } }
   </style>
 </head>
 <body>
@@ -74,6 +87,17 @@
       <button class="action primary" id="selectBtn" style="margin-top:24px;width:100%"><span>Seleccionar</span><span>→</span></button>
     </div>
   </div>
+  <div id="quickTop"><button id="resetTop">RESET</button><div class="right"><button id="cameraTop">CAMERA</button><button id="menuTop">MENU</button></div></div>
+  <div id="touchControls">
+    <div class="touch-group" id="leanControls">
+      <button class="touch-btn" data-key="leanBack">LEAN<br>BACK</button>
+      <button class="touch-btn" data-key="leanForward">LEAN<br>FORWARD</button>
+    </div>
+    <div class="touch-group" id="driveControls">
+      <button class="touch-btn brake" data-key="brake">BRAKE</button>
+      <button class="touch-btn drive gas" data-key="gas">GAS</button>
+    </div>
+  </div>
   <div id="hud">
     <div id="wheelie"><label>WHEELIE</label><div id="wheelieMeter"><div id="wheelieFill"></div></div></div>
     <div id="hint">W / ↑ ACELERAR &nbsp; S / ↓ FRENAR<br>A / D INCLINAR &nbsp; MOUSE GIRAR CÁMARA</div>
@@ -94,19 +118,37 @@ const camera = new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,500); ca
 scene.add(new THREE.HemisphereLight(0xfff1c8,0x55707a,2));
 const sun=new THREE.DirectionalLight(0xffefd0,2.4); sun.position.set(-30,60,20); sun.castShadow=true; sun.shadow.mapSize.set(1024,1024); scene.add(sun);
 
-const MATS={road:new THREE.MeshStandardMaterial({color:0x42494a,roughness:1}), dirt:new THREE.MeshStandardMaterial({color:0xc69b62,roughness:1}), white:new THREE.MeshBasicMaterial({color:0xf7f1df}), green:new THREE.MeshStandardMaterial({color:0x4d7656}), dark:new THREE.MeshStandardMaterial({color:0x26383a}), orange:new THREE.MeshStandardMaterial({color:0xf26a3d}),cream:new THREE.MeshStandardMaterial({color:0xf0dfbc}),black:new THREE.MeshStandardMaterial({color:0x202829})};
+function canvasTexture(w,h,painter){
+  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');painter(x,w,h);
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;return t;
+}
+function noiseTexture(base,a,b){return canvasTexture(64,64,(x,w,h)=>{x.fillStyle=base;x.fillRect(0,0,w,h);for(let i=0;i<800;i++){const g=20+Math.random()*100;x.fillStyle=(Math.random()>.5?a:b);x.globalAlpha=.12+Math.random()*.18;x.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*2,1+Math.random()*2)}x.globalAlpha=1})}
+const TEX={
+  asphalt:noiseTexture('#42494a','#819093','#202829'),
+  dirt:noiseTexture('#c69b62','#7c5c3d','#e3bf86'),
+  grass:noiseTexture('#5f8564','#88a66a','#2e5c46'),
+  rock:noiseTexture('#718b7c','#9cab9d','#536a62'),
+  foliage:noiseTexture('#4d7656','#86a86d','#315b43'),
+  wood:noiseTexture('#26383a','#54615b','#172426')
+};
+const MATS={road:new THREE.MeshStandardMaterial({map:TEX.asphalt,roughness:1}), dirt:new THREE.MeshStandardMaterial({map:TEX.dirt,roughness:1}), white:new THREE.MeshBasicMaterial({color:0xf7f1df}), green:new THREE.MeshStandardMaterial({map:TEX.foliage,roughness:1}), dark:new THREE.MeshStandardMaterial({map:TEX.wood,roughness:1}), orange:new THREE.MeshStandardMaterial({color:0xf26a3d}),cream:new THREE.MeshStandardMaterial({color:0xf0dfbc}),black:new THREE.MeshStandardMaterial({color:0x202829}), grass:new THREE.MeshStandardMaterial({map:TEX.grass,roughness:1}), rock:new THREE.MeshStandardMaterial({map:TEX.rock,roughness:1,flatShading:true})};
 function box(w,h,d,m,x,y,z){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;scene.add(o);return o}
 function cylinder(rt,rb,h,n,m,x,y,z){const o=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,n),m);o.position.set(x,y,z);o.castShadow=true;scene.add(o);return o}
 
 // endless road
 const roadParts=[];
-for(let i=-3;i<14;i++){ const z=-i*35; const road=new THREE.Mesh(new THREE.PlaneGeometry(18,.1,1,1),MATS.dirt); road.rotation.x=-Math.PI/2;road.position.set(0,.01,z);scene.add(road); const r=new THREE.Mesh(new THREE.PlaneGeometry(10,.1,1,1),MATS.road);r.rotation.x=-Math.PI/2;r.position.set(0,.03,z);scene.add(r);roadParts.push(r); for(let k=-2;k<=2;k++){const line=box(.12,.025,7,MATS.white,k, .04,z-14); roadParts.push(line);} }
+for(let i=-3;i<14;i++){ const z=-i*35;
+  const road=new THREE.Mesh(new THREE.PlaneGeometry(18,.1,1,1),MATS.dirt);road.rotation.x=-Math.PI/2;road.position.set(0,.01,z);road.receiveShadow=true;scene.add(road);roadParts.push(road);
+  const r=new THREE.Mesh(new THREE.PlaneGeometry(10,.1,1,1),MATS.road);r.rotation.x=-Math.PI/2;r.position.set(0,.03,z);r.receiveShadow=true;scene.add(r);roadParts.push(r);
+  for(let k=-2;k<=2;k++){const line=box(.12,.025,7,MATS.white,k, .04,z-14); roadParts.push(line);}
+  for(const side of [-4.72,4.72]){const edge=box(.08,.03,34,MATS.cream,side,.045,z);edge.material=new THREE.MeshBasicMaterial({color:0xe9dfc7});roadParts.push(edge)}
+ }
 
 // roadside and distant scenery
 for(let i=-5;i<35;i+=3){const z=-i*12; const side=i%2? -1:1; cylinder(.18,.22,5,8,MATS.dark,side*9,2.5,z); cylinder(.28,.28,.12,8,MATS.cream,side*9,5,z); }
 for(let i=-8;i<35;i++){const z=-i*10; const x=(i%2?1:-1)*(12+(Math.abs(i*7)%10)); cylinder(.8,.8,2.4,6,MATS.green,x,1.2,z); cylinder(.3,.8,5,6,MATS.dark,x,4,z); }
 // mountains
-for(let i=-4;i<5;i++){ cylinder(14,19,20,5, new THREE.MeshStandardMaterial({color:i%2?0x718b7c:0x82978a,flatShading:true}),i*28,8,-230); }
+for(let i=-4;i<5;i++){ cylinder(14,19,20,5, new THREE.MeshStandardMaterial({color:i%2?0x718b7c:0x82978a,map:TEX.rock,flatShading:true}),i*28,8,-230); }
 // sun
 const sunMesh=cylinder(5,5,0.8,8,new THREE.MeshStandardMaterial({color:0xffd26b,emissive:0xaa7520}),-70,55,-240);sunMesh.rotation.x=Math.PI/2;
 
@@ -145,6 +187,16 @@ function selectVehicle(i,b){selected=i;document.querySelectorAll('.bike-card').f
 function updateStats(){const v=vehicles[selected];document.getElementById('stats').innerHTML=[['Vel. punta',v.top],['Aceleración',v.acc],['Peso',v.weight],['Wheelie',v.wh]].map(([n,v])=>`<div class="stat"><span>${n}</span><div class="bar"><i style="width:${v}%"></i></div><span>${v}</span></div>`).join('')}
 updateStats();
 
+const touchKeys={gas:false,brake:false,leanBack:false,leanForward:false};
+document.querySelectorAll('.touch-btn').forEach(btn=>{
+  const key=btn.dataset.key;
+  const down=e=>{e.preventPreventDefault?.();e.preventDefault();btn.setPointerCapture?.(e.pointerId);touchKeys[key]=true;btn.classList.add('pressed')};
+  const up=e=>{e.preventDefault();touchKeys[key]=false;btn.classList.remove('pressed')};
+  btn.addEventListener('pointerdown',down,{passive:false});
+  btn.addEventListener('pointerup',up,{passive:false});
+  btn.addEventListener('pointercancel',up,{passive:false});
+  btn.addEventListener('lostpointercapture',up,{passive:false});
+});
 const keys={};addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 let dragging=false,lastX=0,camYaw=0,camPitch=.18,mode='menu';
 function recordKey(){ return 'wheelieLine.records.'+vehicles[selected].name; }
@@ -155,10 +207,17 @@ function saveRecords(){
 }
 function renderRecords(){ const r=getRecords(); document.getElementById('records').innerHTML='MEJOR PERSONAL<br>DISTANCIA '+Math.round(r.distance)+' m<br>VEL. '+Math.round(r.speed)+' km/h<br>WHEELIE '+r.wheelie.toFixed(1)+' s'; }
 
-renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX});addEventListener('pointerup',()=>dragging=false);addEventListener('pointermove',e=>{if(dragging&&mode==='play'){camYaw+=(e.clientX-lastX)*.006;lastX=e.clientX}});
+renderer.domElement.addEventListener('pointerdown',e=>{ if(e.clientY<innerHeight*.55){dragging=true;lastX=e.clientX;} });
+addEventListener('pointerup',()=>dragging=false);
+addEventListener('pointermove',e=>{if(dragging&&mode==='play'){camYaw+=(e.clientX-lastX)*.006;lastX=e.clientX}});
+
 
 function setMode(m){mode=m;document.querySelectorAll('#menu,.menu').for?null:null;document.getElementById('menu').style.display=m==='menu'?'block':'none';document.getElementById('garage').style.display=m==='garage'?'block':'none';document.getElementById('hud').style.display=(m==='play'||m==='tutorial')?'block':'none';document.getElementById('wheelie').style.display=(m==='play'||m==='tutorial')?'block':'none'; if(m==='garage')makeBike(selected);}
 document.getElementById('resetBtn').onclick=()=>{ resetCrash(); };
+document.getElementById('resetTop').onclick=()=>resetCrash();
+document.getElementById('cameraTop').onclick=()=>{const modes=['follow','side','first'];bike.mode=modes[(modes.indexOf(bike.mode)+1)%3];document.querySelectorAll('#cameraModes button').forEach(x=>x.classList.toggle('active',x.dataset.mode===bike.mode));};
+document.getElementById('menuTop').onclick=()=>setMode('menu');
+
 function resetCrash(){ crashed=false;rider.active=false;rider.group.visible=false;bike.speed=0;bike.wheelie=0;bike.group.position.set(0,0,4);bike.group.rotation.set(0,0,0);runDistance=0;peakSpeed=0;bestWheelie=0;document.getElementById('crashPanel').style.display='none'; }
 document.getElementById('garageBtn').onclick=()=>setMode('garage');document.getElementById('backBtn').onclick=()=>setMode('menu');document.getElementById('selectBtn').onclick=()=>setMode('menu');document.getElementById('playBtn').onclick=()=>{resetCrash();renderRecords();setMode('play')};document.getElementById('tutorialBtn').onclick=()=>{resetCrash();renderRecords();setMode('tutorial')};
 document.querySelectorAll('#cameraModes button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#cameraModes button').forEach(x=>x.classList.remove('active'));b.classList.add('active');bike.mode=b.dataset.mode});
@@ -175,18 +234,18 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
  else{
    const max=vehicles[selected].top/3.6; const acc=.12*(vehicles[selected].acc/70);
    if(!crashed){
-     if(keys.w||keys.arrowup)bike.speed+=acc*dt*10; else bike.speed*=Math.pow(.985,dt*60);
-     if(keys.s||keys.arrowdown)bike.speed-=acc*1.5*dt*10;
+     if(keys.w||keys.arrowup||touchKeys.gas)bike.speed+=acc*dt*10; else bike.speed*=Math.pow(.985,dt*60);
+     if(keys.s||keys.arrowdown||touchKeys.brake)bike.speed-=acc*1.5*dt*10;
      bike.speed=THREE.MathUtils.clamp(bike.speed,0,max);
-     let targetWheel=0;if(keys.a||keys.arrowleft)targetWheel=-.28;if(keys.d||keys.arrowright)targetWheel=.28;
+     let targetWheel=0;if(keys.a||keys.arrowleft||touchKeys.leanForward)targetWheel=-.28;if(keys.d||keys.arrowright||touchKeys.leanBack)targetWheel=.28;
      bike.wheelie+=(targetWheel-bike.wheelie)*dt*3;
      // Physics: rear brake / throttle balances the front-wheel lift angle
-     if(keys.s||keys.arrowdown) bike.wheelie*=1-.09*dt;
+     if(keys.s||keys.arrowdown||touchKeys.brake) bike.wheelie*=1-.09*dt;
      bike.wheelie=THREE.MathUtils.clamp(bike.wheelie,-.48,.48);
      bike.group.rotation.z=-bike.wheelie*.32;
      bike.group.position.z-=bike.speed*dt;
      if(bike.group.position.z<-140)bike.group.position.z=4;
-     roadParts.forEach(o=>{o.position.z+=bike.speed*dt;if(o.position.z>60)o.position.z-=420});
+     roadParts.forEach(o=>{o.position.z+=bike.speed*dt;if(o.position.z>60)o.position.z-=420}); if(TEX.asphalt){TEX.asphalt.offset.y-=bike.speed*dt*.018;TEX.dirt.offset.y-=bike.speed*dt*.012}
      runDistance+=bike.speed*dt; peakSpeed=Math.max(peakSpeed,bike.speed*3.6);
      if(Math.abs(bike.wheelie)>.12 && bike.speed>2){ bestWheelie+=dt; }
      if(Math.abs(bike.wheelie)>.46 && bike.speed>3){
