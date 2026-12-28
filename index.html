@@ -108,7 +108,7 @@
   </div>
 </div>
 <script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import * as THREE from './three.module.js';
 
 const app = document.getElementById('app');
 const scene = new THREE.Scene();
@@ -120,7 +120,7 @@ const sun=new THREE.DirectionalLight(0xffefd0,2.4); sun.position.set(-30,60,20);
 
 function canvasTexture(w,h,painter){
   const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');painter(x,w,h);
-  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;return t;
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestMipMapNearestFilter;return t;
 }
 function noiseTexture(base,a,b){return canvasTexture(64,64,(x,w,h)=>{x.fillStyle=base;x.fillRect(0,0,w,h);for(let i=0;i<800;i++){const g=20+Math.random()*100;x.fillStyle=(Math.random()>.5?a:b);x.globalAlpha=.12+Math.random()*.18;x.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*2,1+Math.random()*2)}x.globalAlpha=1})}
 const TEX={
@@ -129,9 +129,21 @@ const TEX={
   grass:noiseTexture('#5f8564','#88a66a','#2e5c46'),
   rock:noiseTexture('#718b7c','#9cab9d','#536a62'),
   foliage:noiseTexture('#4d7656','#86a86d','#315b43'),
+  detailedAsphalt: canvasTexture(128,128,(x,w,h)=>{
+    x.fillStyle='#3d4343';x.fillRect(0,0,w,h);
+    for(let i=0;i<1500;i++){const v=35+Math.floor(Math.random()*75);x.fillStyle='rgba('+v+','+(v+3)+','+(v+4)+',.35)';x.fillRect(Math.random()*w,Math.random()*h,Math.random()*2+1,Math.random()*2+1)}
+    x.strokeStyle='#202526';x.lineWidth=2;for(let i=0;i<8;i++){let y=Math.random()*h;x.beginPath();x.moveTo(0,y);for(let k=0;k<9;k++)x.lineTo(k*16,y+Math.sin(k+i)*7);x.stroke()}
+    x.fillStyle='#bfc1b9';for(let y=20;y<h;y+=42){x.fillRect(28,y,14,24);x.fillRect(86,y+21,14,24)}
+  }),
+  skid: canvasTexture(128,128,(x,w,h)=>{x.fillStyle='#555b58';x.fillRect(0,0,w,h);for(let i=0;i<28;i++){x.fillStyle=i%2?'rgba(28,32,31,.55)':'rgba(100,104,98,.45)';x.fillRect(12+i*2,0,8,128)}for(let i=0;i<5;i++){x.strokeStyle='rgba(25,25,24,.5)';x.lineWidth=3;x.beginPath();x.moveTo(20+i*22,128);x.quadraticCurveTo(35+i*14,70,18+i*21,0);x.stroke()} }),
+  gravel: canvasTexture(128,128,(x,w,h)=>{x.fillStyle='#aa8d65';x.fillRect(0,0,w,h);for(let i=0;i<260;i++){const c=80+Math.random()*100;x.fillStyle='rgb('+c+','+(c*.82)+','+(c*.58)+')';x.beginPath();x.ellipse(Math.random()*w,Math.random()*h,2+Math.random()*5,1+Math.random()*3,Math.random()*6,0,6.3);x.fill()} }),
+  grassRich: canvasTexture(128,128,(x,w,h)=>{x.fillStyle='#47734a';x.fillRect(0,0,w,h);for(let i=0;i<420;i++){const px=Math.random()*w,py=Math.random()*h;x.strokeStyle=['#6f9654','#2f5d3d','#86a95d'][i%3];x.lineWidth=1;x.beginPath();x.moveTo(px,py+8);x.lineTo(px+(Math.random()*5-2.5),py);x.stroke()} }),
+  rockRich: canvasTexture(128,128,(x,w,h)=>{x.fillStyle='#747f7b';x.fillRect(0,0,w,h);for(let i=0;i<90;i++){const s=5+Math.random()*18;x.fillStyle=['#68736f','#919b95','#5c6864'][i%3];x.beginPath();x.moveTo(Math.random()*w,Math.random()*h);x.lineTo(Math.random()*w+s,Math.random()*h);x.lineTo(Math.random()*w+s*.5,Math.random()*h+s);x.closePath();x.fill()} }),
+  bark: canvasTexture(128,128,(x,w,h)=>{x.fillStyle='#59402e';x.fillRect(0,0,w,h);for(let i=0;i<40;i++){x.strokeStyle=i%2?'#32261d':'#82684a';x.lineWidth=2+Math.random()*3;x.beginPath();let px=i*3.2;x.moveTo(px,0);for(let y=0;y<h;y+=16)x.lineTo(px+Math.sin(y*.12+i)*6,y);x.stroke()} }),
+  mountainSky: canvasTexture(256,128,(x,w,h)=>{x.fillStyle='#b9d7d4';x.fillRect(0,0,w,h);x.fillStyle='#fff';for(let i=0;i<5;i++){let px=i*60;x.beginPath();x.arc(px,28,12,0,7);x.arc(px+12,22,16,0,7);x.fill()}x.fillStyle='#718d7f';for(let i=-1;i<6;i++){x.beginPath();x.moveTo(i*52,95);x.lineTo(i*52+28,48);x.lineTo(i*52+55,95);x.fill()}x.fillStyle='#dbe1d9';for(let i=-1;i<6;i++){x.beginPath();x.moveTo(i*52+28,48);x.lineTo(i*52+18,66);x.lineTo(i*52+28,61);x.lineTo(i*52+39,68);x.closePath();x.fill()}x.fillStyle='#5d7a53';x.fillRect(0,95,w,33)}),
   wood:noiseTexture('#26383a','#54615b','#172426')
 };
-const MATS={road:new THREE.MeshStandardMaterial({map:TEX.asphalt,roughness:1}), dirt:new THREE.MeshStandardMaterial({map:TEX.dirt,roughness:1}), white:new THREE.MeshBasicMaterial({color:0xf7f1df}), green:new THREE.MeshStandardMaterial({map:TEX.foliage,roughness:1}), dark:new THREE.MeshStandardMaterial({map:TEX.wood,roughness:1}), orange:new THREE.MeshStandardMaterial({color:0xf26a3d}),cream:new THREE.MeshStandardMaterial({color:0xf0dfbc}),black:new THREE.MeshStandardMaterial({color:0x202829}), grass:new THREE.MeshStandardMaterial({map:TEX.grass,roughness:1}), rock:new THREE.MeshStandardMaterial({map:TEX.rock,roughness:1,flatShading:true})};
+const MATS={road:new THREE.MeshStandardMaterial({map:TEX.detailedAsphalt,roughness:1}), dirt:new THREE.MeshStandardMaterial({map:TEX.gravel,roughness:1}), white:new THREE.MeshBasicMaterial({color:0xf7f1df}), green:new THREE.MeshStandardMaterial({map:TEX.grassRich,roughness:1}), dark:new THREE.MeshStandardMaterial({map:TEX.wood,roughness:1}), orange:new THREE.MeshStandardMaterial({color:0xf26a3d}),cream:new THREE.MeshStandardMaterial({color:0xf0dfbc}),black:new THREE.MeshStandardMaterial({color:0x202829}), grass:new THREE.MeshStandardMaterial({map:TEX.grass,roughness:1}), rock:new THREE.MeshStandardMaterial({map:TEX.rockRich,roughness:1,flatShading:true})};
 function box(w,h,d,m,x,y,z){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;scene.add(o);return o}
 function cylinder(rt,rb,h,n,m,x,y,z){const o=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,n),m);o.position.set(x,y,z);o.castShadow=true;scene.add(o);return o}
 
