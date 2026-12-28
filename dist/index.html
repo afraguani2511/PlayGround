@@ -27,8 +27,8 @@
     .garage-panel { position:absolute; left:0; top:0; bottom:0; width:min(390px,92vw); background:rgba(244,237,223,.97); padding:28px 32px; }
     .garage-panel h2 { font-size:42px; margin:8px 0 24px; letter-spacing:-3px; }
     .back { background:none; color:var(--ink); padding:8px 0; }
-    .bikes { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-    .bike-card { height:92px; border:2px solid transparent; background:#e6dfcf; border-radius:5px; text-align:left; padding:12px; color:var(--ink); }
+    .bikes { display:grid; grid-template-columns:1fr 1fr; max-height:330px; overflow:auto; gap:8px; }
+    .bike-card { height:78px; border:2px solid transparent; background:#e6dfcf; border-radius:5px; text-align:left; padding:12px; color:var(--ink); }
     .bike-card.active { border-color:var(--orange); background:#fff; }
     .bike-card b { display:block; font-size:13px; }
     .bike-card small { display:block; margin-top:7px; opacity:.65; }
@@ -117,8 +117,18 @@ function makeBike(type=0){bike.group.clear(); const colors=[0xff7043,0x61a5a8,0x
 }
 makeBike(0);
 
-const vehicles=[{name:'SCRAMBLER 250',sub:'Trail',top:92,acc:76,weight:62,wh:75},{name:'Café 500',sub:'Classic',top:83,acc:68,weight:58,wh:88},{name:'Street 750',sub:'Naked',top:96,acc:82,weight:82,wh:69},{name:'Pocket Bike',sub:'Mini',top:58,acc:72,weight:35,wh:92}];
+const vehicles=[
+  {name:'BICICLETA OXIDADA',sub:'Rust bike',top:28,acc:42,weight:18,wh:48,sound:'chain'},
+  {name:'BMX / MTB',sub:'Mountain',top:38,acc:66,weight:28,wh:84,sound:'bmx'},
+  {name:'BICIMOTO',sub:'Motor acoplado',top:52,acc:58,weight:42,wh:68,sound:'twoStroke'},
+  {name:'CICLOMOTOR 50cc',sub:'Automatic',top:58,acc:72,weight:38,wh:78,sound:'cvt'},
+  {name:'URBAN 110–150cc',sub:'Commuter',top:74,acc:82,weight:55,wh:82,sound:'single'},
+  {name:'ENDURO / TRAIL',sub:'Off-road',top:82,acc:78,weight:68,wh:90,sound:'enduro'},
+  {name:'NAKED / MEDIA',sub:'Sport',top:112,acc:92,weight:76,wh:72,sound:'multi'},
+  {name:'SUPERBIKE',sub:'Maximum spec',top:168,acc:98,weight:88,wh:58,sound:'four'}
+];
 let selected=0;
+
 const bikeCards=document.getElementById('bikes');
 vehicles.forEach((v,i)=>{const b=document.createElement('button');b.className='bike-card'+(i===0?' active':'');b.innerHTML=`<b>${v.name}</b><small>${v.sub}</small>`;b.onclick=()=>selectVehicle(i,b);bikeCards.appendChild(b)});
 function selectVehicle(i,b){selected=i;document.querySelectorAll('.bike-card').forEach(x=>x.classList.remove('active'));b.classList.add('active');makeBike(i);updateStats();}
